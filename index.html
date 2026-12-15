@@ -83,7 +83,7 @@ tr.me td{color:var(--acc);font-weight:700}
   <div class="card">
     <div class="row"><span class="label" style="margin:0">Win the comp</span><span id="rank" class="num" style="font-weight:700"></span></div>
     <div class="track"><i id="pos" style="left:0"></i><b>&#127937;</b></div>
-    <div class="row sub num" style="font-size:13px"><span>$85k floor</span><span id="gap"></span><span id="lead"></span></div>
+    <div class="row sub num" style="font-size:13px"><span>$60k floor</span><span id="gap"></span><span id="lead"></span></div>
     <div id="ends" class="sub num" style="font-size:13px;margin-top:8px"></div>
   </div>
 
@@ -97,7 +97,7 @@ tr.me td{color:var(--acc);font-weight:700}
   <div class="card">
     <div class="label">Trade</div>
     <div class="seg side" id="side"><button data-v="buy">Buy</button><button data-v="sell" class="on">Sell</button></div>
-    <div class="grid2"><input id="sym" value="SOXL" autocapitalize="characters" autocomplete="off"><input id="shares" inputmode="numeric" placeholder="Shares" autocomplete="off"></div>
+    <div class="grid2"><input id="sym" value="SOXS" autocapitalize="characters" autocomplete="off"><input id="shares" inputmode="numeric" placeholder="Shares" autocomplete="off"></div>
     <div class="chips"><button onclick="setShares('all')">All</button><button onclick="setShares('half')">Half</button><button onclick="setShares('max')">Max buy</button></div>
     <div class="seg" id="otype" style="margin-top:8px"><button data-v="market">Market</button><button data-v="limit" class="on">Limit</button></div>
     <input id="limit" inputmode="decimal" placeholder="Limit price" style="margin-top:8px" autocomplete="off">
@@ -124,7 +124,7 @@ tr.me td{color:var(--acc);font-weight:700}
 
 <script>
 const BUILD = "Dec 15, 8:49 AM";  // change on every push: the app compares this to the live copy to offer an update
-const ME = "XC7Y-SMbVrGI", FLOOR = 85000;
+const ME = "XC7Y-SMbVrGI", FLOOR = 60000;
 const CHART_ALWAYS = ["SOXL", "SOXS"];
 let chartSym = null, chartAuto = true;
 function pickChart(s) { chartSym = s; chartAuto = false; render(); }
