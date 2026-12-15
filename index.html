@@ -8,15 +8,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Race">
+<meta name="apple-mobile-web-app-title" content="Win">
 <meta name="theme-color" content="#070B14">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
-<title>Race</title>
+<title>Win</title>
 <style>
 :root{--bg:#070B14;--card:#0F1626;--line:#1C2740;--ink:#EAF1FF;--dim:#8A97B2;--up:#2BD67B;--down:#FF5C6C;--acc:#4C9BFF;--gold:#F5C451}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overflow-x:hidden;max-width:100%;overscroll-behavior-x:none}
 body{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px)}
 .num{font-variant-numeric:tabular-nums}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;color:var(--dim);font-size:13px}
@@ -42,9 +42,9 @@ input:focus{border-color:var(--acc)}
 .big{width:100%;border:0;border-radius:14px;padding:15px;font:700 17px system-ui;margin-top:10px;color:#04110A;background:var(--up)}
 .big.sell{background:var(--down);color:#1A0306}.big:disabled{opacity:.4}
 .ghost{border:1px solid var(--line);background:none;color:var(--ink);border-radius:12px;padding:10px 14px;font:600 14px system-ui}
-table{width:100%;border-collapse:collapse;font-size:14px}td{padding:7px 0;border-top:1px solid var(--line)}td:last-child,th:last-child{text-align:right}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:7px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}td:last-child,th:last-child{text-align:right}
 tr.me td{color:var(--acc);font-weight:700}
-.alert{padding:9px 0;border-top:1px solid var(--line);font-size:14px;white-space:pre-wrap}.alert small{color:var(--dim);display:block;font-size:12px}
+.alert{padding:9px 0;border-top:1px solid var(--line);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}.alert small{color:var(--dim);display:block;font-size:12px}
 .sheet{position:fixed;inset:0;background:#000A;display:none;align-items:flex-end;z-index:9}
 .sheet.show{display:flex}.sheet>div{background:var(--card);width:100%;border-radius:22px 22px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);border-top:1px solid var(--line)}
 .status{margin-top:10px;padding:10px 12px;border-radius:12px;background:#0A1120;font-size:14px;display:none}
@@ -75,9 +75,10 @@ tr.me td{color:var(--acc);font-weight:700}
   <div id="nwsub" class="sub num"></div>
 
   <div class="card">
-    <div class="row"><span class="label" style="margin:0">Race to 1st</span><span id="rank" class="num" style="font-weight:700"></span></div>
+    <div class="row"><span class="label" style="margin:0">Win the comp</span><span id="rank" class="num" style="font-weight:700"></span></div>
     <div class="track"><i id="pos" style="left:0"></i><b>&#127937;</b></div>
     <div class="row sub num" style="font-size:13px"><span>$85k floor</span><span id="gap"></span><span id="lead"></span></div>
+    <div id="ends" class="sub num" style="font-size:13px;margin-top:8px"></div>
   </div>
 
   <div class="card">
@@ -113,7 +114,7 @@ tr.me td{color:var(--acc);font-weight:700}
 </div></div>
 
 <script>
-const BUILD = "Dec 14, 10:28 PM";  // change on every push: the app compares this to the live copy to offer an update
+const BUILD = "Dec 14, 10:32 PM";  // change on every push: the app compares this to the live copy to offer an update
 const ME = "XC7Y-SMbVrGI", FLOOR = 85000;
 let KEY = null, BASE = null, S = null, ctl = null, pending = null, side = "sell", otype = "limit";
 const $ = id => document.getElementById(id);
@@ -199,8 +200,25 @@ function marketState() {
   return "Closed";
 }
 
+// Trading days left until the Jan 13 2027 close, today included while the market's still open.
+const END = "2027-01-13", HOLIDAYS = ["2026-12-25", "2027-01-01"];
+function daysLeft() {
+  const et = new Date(new Date().toLocaleString("en-US", {timeZone: "America/New_York"}));
+  const d = new Date(et.getFullYear(), et.getMonth(), et.getDate());
+  if (et.getHours() >= 16) d.setDate(d.getDate() + 1);
+  let n = 0;
+  for (;; d.setDate(d.getDate() + 1)) {
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    if (k > END) break;
+    if (d.getDay() % 6 && !HOLIDAYS.includes(k)) n++;
+  }
+  return n;
+}
+
 function render() {
   if (!S) return;
+  const left = daysLeft();
+  $("ends").textContent = left > 0 ? `1st at the Jan 13 close wins. ${left} trading day${left === 1 ? "" : "s"} left.` : "Game over. Final board is the Jan 13 close.";
   const st = marketState(); $("mkt").textContent = st;
   $("lockpill").style.display = S.locked ? "" : "none"; $("lockbtn").textContent = S.locked ? "Unlock" : "Lock";
   const nw = S.live_nw, start = 100000;
@@ -234,7 +252,7 @@ function render() {
   else if (pending) { const d = (S.orders.done || []).find(o => o.order && o.order.id === pending); if (d) { showStatus(d.result.ok ? "Done. " + (d.result.filled ? "Filled." : d.result.queued ? "Queued for the open." : "Sent.") : "Not placed: " + d.result.error); pending = null; } }
   estimate();
 }
-const esc = s => s.replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
+const esc = s => s.replace(/#k=[A-Za-z0-9_\-]+/g, "#k=(key hidden)").replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function showStatus(t) { const el = $("ostatus"); el.style.display = "block"; el.textContent = t; }
 
