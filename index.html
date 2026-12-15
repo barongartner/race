@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Race">
+<meta name="theme-color" content="#070B14">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<title>Race</title>
+<style>
+:root{--bg:#070B14;--card:#0F1626;--line:#1C2740;--ink:#EAF1FF;--dim:#8A97B2;--up:#2BD67B;--down:#FF5C6C;--acc:#4C9BFF;--gold:#F5C451}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+body{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+.num{font-variant-numeric:tabular-nums}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;color:var(--dim);font-size:13px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dim);margin-right:6px;vertical-align:1px}
+.dot.live{background:var(--up);box-shadow:0 0 0 3px #2BD67B22}.dot.bad{background:var(--down)}
+.hero{font:700 44px/1.05 -apple-system,"SF Pro Display",system-ui;letter-spacing:-1px;margin:4px 0 2px}
+.sub{font-size:15px;color:var(--dim)}.up{color:var(--up)}.down{color:var(--down)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.label{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px}
+.track{position:relative;height:10px;border-radius:5px;background:#1C2740;margin:12px 0 6px}
+.track i{position:absolute;top:-5px;width:20px;height:20px;border-radius:50%;background:var(--acc);border:3px solid var(--bg);transform:translateX(-50%)}
+.track b{position:absolute;right:-2px;top:-7px;font-size:18px}
+canvas{width:100%;height:120px;display:block}
+.seg{display:flex;background:#0A1120;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;color:var(--dim);font:600 15px system-ui;padding:9px 0;border-radius:9px}
+.seg button.on{background:var(--line);color:var(--ink)}
+.seg.side button.on[data-v=buy]{background:#123B27;color:var(--up)}.seg.side button.on[data-v=sell]{background:#3E1820;color:var(--down)}
+input{width:100%;background:#0A1120;border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:12px;font:600 17px system-ui;outline:none}
+input:focus{border-color:var(--acc)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.chips{display:flex;gap:6px;margin-top:8px}.chips button{flex:1;border:1px solid var(--line);background:#0A1120;color:var(--ink);border-radius:10px;padding:8px 0;font:600 13px system-ui}
+.big{width:100%;border:0;border-radius:14px;padding:15px;font:700 17px system-ui;margin-top:10px;color:#04110A;background:var(--up)}
+.big.sell{background:var(--down);color:#1A0306}.big:disabled{opacity:.4}
+.ghost{border:1px solid var(--line);background:none;color:var(--ink);border-radius:12px;padding:10px 14px;font:600 14px system-ui}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:7px 0;border-top:1px solid var(--line)}td:last-child,th:last-child{text-align:right}
+tr.me td{color:var(--acc);font-weight:700}
+.alert{padding:9px 0;border-top:1px solid var(--line);font-size:14px;white-space:pre-wrap}.alert small{color:var(--dim);display:block;font-size:12px}
+.sheet{position:fixed;inset:0;background:#000A;display:none;align-items:flex-end;z-index:9}
+.sheet.show{display:flex}.sheet>div{background:var(--card);width:100%;border-radius:22px 22px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);border-top:1px solid var(--line)}
+.status{margin-top:10px;padding:10px 12px;border-radius:12px;background:#0A1120;font-size:14px;display:none}
+.lockscreen{max-width:420px;margin:30vh auto 0;text-align:center}
+.pill{font-size:12px;padding:3px 8px;border-radius:20px;background:#1C2740;color:var(--dim)}
+.pill.lock{background:#3E1820;color:var(--down)}
+</style>
+</head>
+<body>
+<div id="gate" class="lockscreen" style="display:none">
+  <div style="font-size:40px">&#128274;</div>
+  <p class="sub">Paste your key.</p>
+  <input id="keyin" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button class="big" onclick="saveKey()">Unlock</button>
+</div>
+
+<div id="app" style="display:none">
+  <div class="top"><span><span id="dot" class="dot"></span><span id="conn">Connecting</span></span><span><span id="mkt" class="pill"></span> <span id="lockpill" class="pill lock" style="display:none">LOCKED</span></span></div>
+  <div class="sub">Net worth, live</div>
+  <div id="nw" class="hero num">$0</div>
+  <div id="nwsub" class="sub num"></div>
+
+  <div class="card">
+    <div class="row"><span class="label" style="margin:0">Race to 1st</span><span id="rank" class="num" style="font-weight:700"></span></div>
+    <div class="track"><i id="pos" style="left:0"></i><b>&#127937;</b></div>
+    <div class="row sub num" style="font-size:13px"><span>$85k floor</span><span id="gap"></span><span id="lead"></span></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="label" style="margin:0" id="chartsym">SOXL</span><span id="px" class="num" style="font-weight:700"></span></div>
+    <canvas id="chart"></canvas>
+    <div id="holds"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Trade</div>
+    <div class="seg side" id="side"><button data-v="buy">Buy</button><button data-v="sell" class="on">Sell</button></div>
+    <div class="grid2"><input id="sym" value="SOXL" autocapitalize="characters" autocomplete="off"><input id="shares" inputmode="numeric" placeholder="Shares" autocomplete="off"></div>
+    <div class="chips"><button onclick="setShares('all')">All</button><button onclick="setShares('half')">Half</button><button onclick="setShares('max')">Max buy</button></div>
+    <div class="seg" id="otype" style="margin-top:8px"><button data-v="market">Market</button><button data-v="limit" class="on">Limit</button></div>
+    <input id="limit" inputmode="decimal" placeholder="Limit price" style="margin-top:8px" autocomplete="off">
+    <div id="est" class="sub num" style="margin-top:8px"></div>
+    <button id="place" class="big sell" onclick="review()">Review</button>
+    <div id="ostatus" class="status"></div>
+  </div>
+
+  <div class="card"><div class="label">Board</div><table id="board" class="num"></table><div id="boardat" class="sub" style="font-size:12px;margin-top:6px"></div></div>
+  <div class="card"><div class="label">Alerts</div><div id="alerts"></div></div>
+  <div class="card row"><span class="sub">Freeze all trading</span><button class="ghost" id="lockbtn" onclick="toggleLock()">Lock</button></div>
+</div>
+
+<div class="sheet" id="sheet"><div>
+  <div class="label">Confirm</div>
+  <div id="confirmtext" style="font:700 22px/1.25 system-ui;margin-bottom:6px"></div>
+  <div id="confirmsub" class="sub num"></div>
+  <button class="big" id="confirmbtn" onclick="send()">Place it</button>
+  <button class="ghost" style="width:100%;margin-top:10px" onclick="closeSheet()">Cancel</button>
+</div></div>
+
+<script>
+const ME = "XC7Y-SMbVrGI", FLOOR = 85000;
+let KEY = null, BASE = null, S = null, ctl = null, pending = null, side = "sell", otype = "limit";
+const $ = id => document.getElementById(id);
+const usd = (n, d = 0) => (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("en-US", {minimumFractionDigits: d, maximumFractionDigits: d});
+const pct = n => (n >= 0 ? "+" : "") + n.toFixed(2) + "%";
+
+function boot() {
+  const m = location.hash.match(/k=([A-Za-z0-9_\-]{20,})/);
+  if (m) localStorage.setItem("k", m[1]);   // the hash stays in the URL so a saved Home Screen icon keeps it
+  KEY = localStorage.getItem("k");
+  if (!KEY) { $("gate").style.display = "block"; return; }
+  $("app").style.display = "block";
+  connect();
+}
+function saveKey() { const k = $("keyin").value.trim(); if (k.length >= 20) { localStorage.setItem("k", k); location.reload(); } }
+
+async function endpoint() {
+  const e = await (await fetch("endpoint.json?t=" + Date.now(), {cache: "no-store"})).json();
+  const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(KEY));
+  const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const pt = await crypto.subtle.decrypt({name: "AES-GCM", iv: b(e.iv)}, key, b(e.ct));
+  return JSON.parse(new TextDecoder().decode(pt)).url;
+}
+function setConn(t, cls) { $("conn").textContent = t; $("dot").className = "dot " + (cls || ""); }
+
+async function connect() {
+  if (ctl) ctl.abort();
+  ctl = new AbortController();
+  try {
+    setConn("Connecting");
+    BASE = await endpoint();
+    const r = await fetch(BASE + "/api/stream", {headers: {Authorization: "Bearer " + KEY}, signal: ctl.signal});
+    if (r.status === 401) { setConn("Wrong key", "bad"); localStorage.removeItem("k"); return; }
+    if (!r.ok) throw new Error(r.status);
+    setConn("Live", "live");
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+    for (;;) {
+      const {value, done} = await rd.read(); if (done) break;
+      buf += dec.decode(value, {stream: true});
+      let i; while ((i = buf.indexOf("\n\n")) >= 0) {
+        const msg = buf.slice(0, i); buf = buf.slice(i + 2);
+        const data = msg.split("\n").filter(l => l.startsWith("data: ")).map(l => l.slice(6)).join("");
+        if (data) { S = JSON.parse(data); render(); }
+      }
+    }
+    throw new Error("closed");
+  } catch (e) {
+    if (e.name === "AbortError") return;
+    setConn("Reconnecting", "bad");
+    setTimeout(connect, 3000);
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) connect(); });
+
+function marketState() {
+  const et = new Date(new Date().toLocaleString("en-US", {timeZone: "America/New_York"}));
+  const m = et.getHours() * 60 + et.getMinutes(), wd = et.getDay();
+  if (wd === 0 || wd === 6) return "Closed";
+  if (m >= 570 && m < 960) return "Open";
+  if (m >= 240 && m < 570) return "Pre-market";
+  if (m >= 960 && m < 1200) return "After hours";
+  return "Closed";
+}
+
+function render() {
+  if (!S) return;
+  const st = marketState(); $("mkt").textContent = st;
+  $("lockpill").style.display = S.locked ? "" : "none"; $("lockbtn").textContent = S.locked ? "Unlock" : "Lock";
+  const nw = S.live_nw, start = 100000;
+  $("nw").textContent = usd(nw, 2);
+  const day = nw - S.close_nw;
+  $("nwsub").innerHTML = `<span class="${day >= 0 ? "up" : "down"}">${usd(day)} (${pct(day / S.close_nw * 100)}) today</span> &middot; ${pct((nw / start - 1) * 100)} overall${st === "Open" ? "" : " &middot; board counts the close"}`;
+  const board = S.board || [], me = board.find(r => r.pub === ME), top = board[0];
+  if (top) {
+    const leader = top.pub === ME ? (board[1] || top) : top;
+    const gap = leader.nw - nw;
+    $("rank").textContent = me ? `#${me.rank} of ${board.filter(r => r.rank < 999).length}` : "";
+    $("gap").textContent = top.pub === ME ? `Leading by ${usd(-gap)}` : `${usd(gap)} to 1st`;
+    $("lead").textContent = top.pub === ME ? "You" : top.name.split(" ")[0] + " " + usd(top.nw);
+    const lo = FLOOR, hi = Math.max(leader.nw, nw) + 500;
+    $("pos").style.left = Math.max(0, Math.min(100, (nw - lo) / (hi - lo) * 100)) + "%";
+  }
+  const h = S.positions.holdings || {}, syms = Object.keys(h), main = syms[0] || "SOXL", q = S.quotes[main] || {};
+  $("chartsym").textContent = main;
+  if (q.last) { const c = (q.last / (q.prev || q.last) - 1) * 100; $("px").innerHTML = `${usd(q.last, 2)} <span class="${c >= 0 ? "up" : "down"}">${pct(c)}</span>`; }
+  drawChart(S.charts[main] || [], q.prev);
+  $("holds").innerHTML = syms.map(s => { const qq = S.quotes[s] || {}; return `<div class="row num" style="margin-top:8px"><span>${h[s].shares.toLocaleString()} ${s}</span><span>${usd(h[s].shares * (qq.last || 0))}</span></div>`; }).join("")
+    + `<div class="row num sub" style="margin-top:4px"><span>Cash</span><span>${usd(S.positions.cash || 0, 2)}</span></div>`;
+  $("board").innerHTML = board.slice(0, 12).concat(me && me.rank > 12 ? [me] : []).map(r => {
+    const p = S.profiles[r.pub]; const inv = p && p.nw && p.cash != null ? Math.round((p.nw - p.cash) / p.nw * 100) + "%" : "";
+    return `<tr class="${r.pub === ME ? "me" : ""}"><td>${r.rank < 999 ? r.rank : "-"}</td><td>${r.pub === ME ? "You" : r.name}</td><td class="sub">${inv}</td><td>${usd(r.nw)}</td></tr>`;
+  }).join("");
+  $("boardat").textContent = S.board_at ? "Board read " + new Date(S.board_at).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : "";
+  $("alerts").innerHTML = (S.alerts || []).slice(0, 15).map(a => `<div class="alert"><small>${a.at.slice(9, 11)}:${a.at.slice(11, 13)}</small>${esc(a.text)}</div>`).join("");
+  const live = (S.orders.live || [])[0];
+  if (live) showStatus(`${cap(live.stage)}: ${live.summary || (live.order.side + " " + live.order.symbol)}`);
+  else if (pending) { const d = (S.orders.done || []).find(o => o.order && o.order.id === pending); if (d) { showStatus(d.result.ok ? "Done. " + (d.result.filled ? "Filled." : d.result.queued ? "Queued for the open." : "Sent.") : "Not placed: " + d.result.error); pending = null; } }
+  estimate();
+}
+const esc = s => s.replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function showStatus(t) { const el = $("ostatus"); el.style.display = "block"; el.textContent = t; }
+
+function drawChart(pts, prev) {
+  const c = $("chart"), r = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+  c.width = W * r; c.height = H * r; const g = c.getContext("2d"); g.scale(r, r); g.clearRect(0, 0, W, H);
+  if (pts.length < 2) return;
+  const ys = pts.map(p => p[1]).concat(prev ? [prev] : []), lo = Math.min(...ys), hi = Math.max(...ys), sp = hi - lo || 1;
+  const t0 = pts[0][0], t1 = pts[pts.length - 1][0] || t0 + 1;
+  const X = t => (t - t0) / (t1 - t0 || 1) * (W - 4) + 2, Y = v => H - 6 - (v - lo) / sp * (H - 12);
+  if (prev) { g.strokeStyle = "#8A97B255"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, Y(prev)); g.lineTo(W, Y(prev)); g.stroke(); g.setLineDash([]); }
+  const up = pts[pts.length - 1][1] >= (prev || pts[0][1]), col = up ? "#2BD67B" : "#FF5C6C";
+  g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])));
+  g.strokeStyle = col; g.lineWidth = 2; g.lineJoin = "round"; g.stroke();
+  g.lineTo(X(t1), H); g.lineTo(X(t0), H); g.closePath();
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, col + "33"); gr.addColorStop(1, col + "00"); g.fillStyle = gr; g.fill();
+}
+
+function segs(id, cb) { $(id).querySelectorAll("button").forEach(b => b.onclick = () => { $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); cb(b.dataset.v); estimate(); }); }
+segs("side", v => { side = v; $("place").className = "big" + (v === "sell" ? " sell" : ""); });
+segs("otype", v => { otype = v; $("limit").style.display = v === "limit" ? "" : "none"; });
+["sym", "shares", "limit"].forEach(id => $(id).addEventListener("input", estimate));
+
+function owned(sym) { return ((S && S.positions.holdings[sym]) || {}).shares || 0; }
+function priceOf(sym) { return otype === "limit" && +$("limit").value ? +$("limit").value : ((S && S.quotes[sym]) || {}).last || 0; }
+function setShares(k) {
+  const sym = $("sym").value.trim().toUpperCase();
+  if (k === "all") { segClick("side", "sell"); $("shares").value = owned(sym); }
+  if (k === "half") { segClick("side", "sell"); $("shares").value = Math.floor(owned(sym) / 2); }
+  if (k === "max") { segClick("side", "buy"); const p = priceOf(sym); $("shares").value = p ? Math.floor((S.positions.cash || 0) * 0.995 / p) : ""; }
+  estimate();
+}
+function segClick(id, v) { $(id).querySelector(`[data-v=${v}]`).click(); }
+function estimate() {
+  const sym = $("sym").value.trim().toUpperCase(), n = parseInt($("shares").value) || 0, p = priceOf(sym);
+  $("est").textContent = n && p ? `${n.toLocaleString()} x ${usd(p, 2)} = ${usd(n * p)}` + (side === "sell" ? ` (you own ${owned(sym).toLocaleString()})` : ` (cash ${usd(S ? S.positions.cash : 0)})`) : "";
+  $("place").textContent = n ? `Review ${side} ${n.toLocaleString()} ${sym}` : "Review";
+  $("place").disabled = !n || !sym || (otype === "limit" && !(+$("limit").value)) || (S && S.locked);
+}
+function review() {
+  const sym = $("sym").value.trim().toUpperCase(), n = parseInt($("shares").value), p = priceOf(sym);
+  $("confirmtext").textContent = `${cap(side)} ${n.toLocaleString()} ${sym}`;
+  $("confirmsub").textContent = (otype === "limit" ? `Limit ${usd(+$("limit").value, 2)}` : "Market price") + `, about ${usd(n * p)}. ` + (marketState() === "Open" ? "Fills now if the price allows." : "Market's closed: it queues for the next open.");
+  $("confirmbtn").className = "big" + (side === "sell" ? " sell" : ""); $("confirmbtn").disabled = false;
+  $("sheet").classList.add("show");
+}
+function closeSheet() { $("sheet").classList.remove("show"); }
+async function send() {
+  $("confirmbtn").disabled = true;
+  const body = {side, symbol: $("sym").value.trim().toUpperCase(), shares: parseInt($("shares").value), type: otype, term: "day"};
+  if (otype === "limit") body.limit = +$("limit").value;
+  try {
+    const r = await (await fetch(BASE + "/api/order", {method: "POST", headers: {Authorization: "Bearer " + KEY, "Content-Type": "application/json"}, body: JSON.stringify(body)})).json();
+    closeSheet();
+    if (r.ok) { pending = r.id; showStatus("Sent to the helper. Checking it..."); $("shares").value = ""; estimate(); }
+    else showStatus("Refused: " + r.error);
+  } catch (e) { closeSheet(); showStatus("Couldn't reach the helper. Nothing placed."); }
+}
+async function toggleLock() {
+  const path = S && S.locked ? "/api/unlock" : "/api/lock";
+  await fetch(BASE + path, {method: "POST", headers: {Authorization: "Bearer " + KEY}});
+}
+boot();
+</script>
+</body>
+</html>
