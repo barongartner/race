@@ -44,6 +44,12 @@ input:focus{border-color:var(--acc)}
 .ghost{border:1px solid var(--line);background:none;color:var(--ink);border-radius:12px;padding:10px 14px;font:600 14px system-ui}
 table{width:100%;border-collapse:collapse;font-size:14px}td{padding:7px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}td:last-child,th:last-child{text-align:right}
 tr.me td{color:var(--acc);font-weight:700}
+.prow{padding:9px 0;border-top:1px solid var(--line)}
+.prow .l1{display:flex;align-items:baseline;gap:8px;font-weight:600}
+.prow .rk{width:24px;flex:none;color:var(--dim)}.prow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .l2{margin:2px 0 0 32px;font-size:12px;color:var(--dim)}
+.prow.me{background:#0F2340;margin:0 -14px;padding:9px 14px}.prow.me .nm,.prow.me .rk{color:var(--acc)}
+.bhead{display:flex;gap:8px;font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;padding-bottom:6px}
 .alert{padding:9px 0;border-top:1px solid var(--line);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}.alert small{color:var(--dim);display:block;font-size:12px}
 .sheet{position:fixed;inset:0;background:#000A;display:none;align-items:flex-end;z-index:9}
 .sheet.show{display:flex}.sheet>div{background:var(--card);width:100%;border-radius:22px 22px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);border-top:1px solid var(--line)}
@@ -99,7 +105,9 @@ tr.me td{color:var(--acc);font-weight:700}
     <div id="ostatus" class="status"></div>
   </div>
 
-  <div class="card"><div class="label">Board</div><table id="board" class="num"></table><div id="boardat" class="sub" style="font-size:12px;margin-top:6px"></div></div>
+  <div class="card"><div class="label" style="margin-bottom:2px">Leaderboard</div><div id="boardat" class="sub" style="font-size:12px;margin-bottom:10px"></div>
+    <div class="bhead"><span style="width:24px">#</span><span style="flex:1">Player</span><span>Net worth</span></div>
+    <div id="board" class="num"></div></div>
   <div class="card"><div class="label">Alerts</div><div id="alerts"></div></div>
   <div class="card row"><span class="sub">Freeze all trading</span><button class="ghost" id="lockbtn" onclick="toggleLock()">Lock</button></div>
   <div class="card row"><span class="sub">App version <span id="build"></span></span><button class="ghost" id="updbtn" onclick="updateApp()">Update app</button></div>
@@ -114,8 +122,9 @@ tr.me td{color:var(--acc);font-weight:700}
 </div></div>
 
 <script>
-const BUILD = "Dec 14, 10:32 PM";  // change on every push: the app compares this to the live copy to offer an update
+const BUILD = "Dec 14, 10:35 PM";  // change on every push: the app compares this to the live copy to offer an update
 const ME = "XC7Y-SMbVrGI", FLOOR = 85000;
+const RIVALS = ["0A8eIb7tK9uN"];  // always on the board even outside the top 12: Martin Mintchev
 let KEY = null, BASE = null, S = null, ctl = null, pending = null, side = "sell", otype = "limit";
 const $ = id => document.getElementById(id);
 const usd = (n, d = 0) => (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("en-US", {minimumFractionDigits: d, maximumFractionDigits: d});
@@ -241,11 +250,22 @@ function render() {
   drawChart(S.charts[main] || [], q.prev);
   $("holds").innerHTML = syms.map(s => { const qq = S.quotes[s] || {}; return `<div class="row num" style="margin-top:8px"><span>${h[s].shares.toLocaleString()} ${s}</span><span>${usd(h[s].shares * (qq.last || 0))}</span></div>`; }).join("")
     + `<div class="row num sub" style="margin-top:4px"><span>Cash</span><span>${usd(S.positions.cash || 0, 2)}</span></div>`;
-  $("board").innerHTML = board.slice(0, 12).concat(me && me.rank > 12 ? [me] : []).map(r => {
-    const p = S.profiles[r.pub]; const inv = p && p.nw && p.cash != null ? Math.round((p.nw - p.cash) / p.nw * 100) + "%" : "";
-    return `<tr class="${r.pub === ME ? "me" : ""}"><td>${r.rank < 999 ? r.rank : "-"}</td><td>${r.pub === ME ? "You" : r.name}</td><td class="sub">${inv}</td><td>${usd(r.nw)}</td></tr>`;
+  // Each player: rank, name, net worth; under it their gain since the $100k start, how invested they are, and the gap to us.
+  const mine = me ? me.nw : nw;
+  const extra = board.filter((r, i) => i >= 12 && (r.pub === ME || RIVALS.includes(r.pub))).sort((a, b) => a.rank - b.rank);
+  $("board").innerHTML = board.slice(0, 12).concat(extra).map(r => {
+    const isMe = r.pub === ME, g = Math.round(r.nw - start), p = S.profiles[r.pub] || {};
+    const bits = [g ? `<span class="${g > 0 ? "up" : "down"}">${g > 0 ? "+" : ""}${usd(g)} (${pct(g / start * 100)})</span> since start` : "Even since start"];
+    if (p.nw && p.cash != null) {
+      bits.push(`${Math.round((p.nw - p.cash) / p.nw * 100)}% in stocks`);
+      if (p.bp != null && p.cash - p.bp > 1000) bits.push(`${usd(p.cash - p.bp)} queued`);
+    }
+    if (isMe) { if (top && top.pub !== ME) bits.push(`${usd(top.nw - r.nw)} behind 1st`); }
+    else { const d = r.nw - mine; bits.push(d >= 0 ? `${usd(d)} ahead of you` : `${usd(-d)} behind you`); }
+    const name = isMe ? "You" : esc(r.name);
+    return `<div class="prow${isMe ? " me" : ""}"><div class="l1"><span class="rk">${r.rank < 999 ? r.rank : "-"}</span><span class="nm">${name}</span><span>${usd(r.nw)}</span></div><div class="l2">${bits.join(" &middot; ")}</div></div>`;
   }).join("");
-  $("boardat").textContent = S.board_at ? "Board read " + new Date(S.board_at).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : "";
+  $("boardat").textContent = "Net worth MarketWatch shows for each player, from the 4 PM ET close when the market's shut." + (S.board_at ? " Read " + new Date(S.board_at).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) + "." : "");
   $("alerts").innerHTML = (S.alerts || []).slice(0, 15).map(a => `<div class="alert"><small>${a.at.slice(9, 11)}:${a.at.slice(11, 13)}</small>${esc(a.text)}</div>`).join("");
   const live = (S.orders.live || [])[0];
   if (live) showStatus(`${cap(live.stage)}: ${live.summary || (live.order.side + " " + live.order.symbol)}`);
