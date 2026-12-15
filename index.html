@@ -130,31 +130,24 @@ async function endpoint() {
 }
 function setConn(t, cls) { $("conn").textContent = t; $("dot").className = "dot " + (cls || ""); }
 
+let polls = 0, fails = 0, gen = 0;
 async function connect() {
-  if (ctl) ctl.abort();
-  ctl = new AbortController();
-  try {
-    setConn("Connecting");
-    BASE = await endpoint();
-    const r = await fetch(BASE + "/api/stream", {headers: {Authorization: "Bearer " + KEY}, signal: ctl.signal});
-    if (r.status === 401) { setConn("Wrong key", "bad"); localStorage.removeItem("k"); return; }
-    if (!r.ok) throw new Error(r.status);
-    setConn("Live", "live");
-    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
-    for (;;) {
-      const {value, done} = await rd.read(); if (done) break;
-      buf += dec.decode(value, {stream: true});
-      let i; while ((i = buf.indexOf("\n\n")) >= 0) {
-        const msg = buf.slice(0, i); buf = buf.slice(i + 2);
-        const data = msg.split("\n").filter(l => l.startsWith("data: ")).map(l => l.slice(6)).join("");
-        if (data) { S = JSON.parse(data); render(); }
-      }
+  const my = ++gen;  // a newer connect() replaces this loop
+  try { setConn("Connecting"); BASE = await endpoint(); }
+  catch (e) { setConn("Can't find helper", "bad"); setTimeout(() => my === gen && connect(), 5000); return; }
+  while (my === gen) {
+    try {
+      const full = polls % 10 === 0;
+      const r = await fetch(BASE + "/api/state" + (full ? "" : "?lite=1"), {headers: {Authorization: "Bearer " + KEY}, cache: "no-store"});
+      if (r.status === 401) { setConn("Wrong key", "bad"); localStorage.removeItem("k"); return; }
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json();
+      if (!d.charts && S) d.charts = S.charts;
+      S = d; polls++; fails = 0; setConn("Live", "live"); render();
+    } catch (e) {
+      if (++fails >= 3) { setConn("Reconnecting", "bad"); setTimeout(connect, 2000); return; }  // tunnel may have moved
     }
-    throw new Error("closed");
-  } catch (e) {
-    if (e.name === "AbortError") return;
-    setConn("Reconnecting", "bad");
-    setTimeout(connect, 3000);
+    await new Promise(res => setTimeout(res, 2500));
   }
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) connect(); });
