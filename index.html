@@ -79,7 +79,7 @@ tr.me td{color:var(--acc);font-weight:700}
 <div id="app" style="display:none">
   <button id="newver" class="banner" onclick="updateApp()">New version of the app is up. Tap to update.</button>
   <div class="top"><span><span id="dot" class="dot"></span><span id="conn">Connecting</span></span><span><span id="mkt" class="pill"></span> <span id="lockpill" class="pill lock" style="display:none">LOCKED</span><button id="refresh" class="pillbtn" onclick="refreshNow()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Refresh</button></span></div>
-  <div class="sub">Net worth, live</div>
+  <div class="sub">Net worth</div>
   <div id="nw" class="hero num">$0</div>
   <div id="nwsub" class="sub num"></div>
 
@@ -239,10 +239,12 @@ function render() {
   $("ends").textContent = left > 0 ? `1st at the Jan 13 close wins. ${left} trading day${left === 1 ? "" : "s"} left.` : "Game over. Final board is the Jan 13 close.";
   const st = marketState(); $("mkt").textContent = st;
   $("lockpill").style.display = S.locked ? "" : "none"; $("lockbtn").textContent = S.locked ? "Unlock" : "Lock";
-  const nw = S.live_nw, start = 100000;
+  // The game only counts regular hours, so outside them the big number is the last close.
+  const open = st === "Open", nw = open ? S.live_nw : S.close_nw, start = 100000;
   $("nw").textContent = usd(nw, 2);
-  const day = nw - S.close_nw;
-  $("nwsub").innerHTML = `<span class="${day >= 0 ? "up" : "down"}">${usd(day)} (${pct(day / S.close_nw * 100)}) ${st === "Open" ? "today" : "since the close"}</span> &middot; ${pct((nw / start - 1) * 100)} overall${st === "Open" ? "" : " &middot; board counts the close"}`;
+  const day = S.prev_nw ? nw - S.prev_nw : null, ah = S.live_nw - S.close_nw;
+  $("nwsub").innerHTML = (day === null ? "" : `<span class="${day >= 0 ? "up" : "down"}">${usd(day)} (${pct(day / S.prev_nw * 100)}) today</span> &middot; `) + `${pct((nw / start - 1) * 100)} overall`
+    + (open || Math.abs(ah) < 1 ? "" : `<br><span style="font-size:13px">${st}: would be ${usd(S.live_nw)}. Doesn't count till 8:30.</span>`);
   const board = S.board || [], me = board.find(r => r.pub === ME), top = board[0];
   if (top) {
     const leader = top.pub === ME ? (board[1] || top) : top;
