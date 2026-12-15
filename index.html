@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Race">
 <meta name="theme-color" content="#070B14">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
 <title>Race</title>
 <style>
 :root{--bg:#070B14;--card:#0F1626;--line:#1C2740;--ink:#EAF1FF;--dim:#8A97B2;--up:#2BD67B;--down:#FF5C6C;--acc:#4C9BFF;--gold:#F5C451}
@@ -169,12 +170,12 @@ function render() {
   const nw = S.live_nw, start = 100000;
   $("nw").textContent = usd(nw, 2);
   const day = nw - S.close_nw;
-  $("nwsub").innerHTML = `<span class="${day >= 0 ? "up" : "down"}">${usd(day)} (${pct(day / S.close_nw * 100)}) today</span> &middot; ${pct((nw / start - 1) * 100)} overall${st === "Open" ? "" : " &middot; board counts the close"}`;
+  $("nwsub").innerHTML = `<span class="${day >= 0 ? "up" : "down"}">${usd(day)} (${pct(day / S.close_nw * 100)}) ${st === "Open" ? "today" : "since the close"}</span> &middot; ${pct((nw / start - 1) * 100)} overall${st === "Open" ? "" : " &middot; board counts the close"}`;
   const board = S.board || [], me = board.find(r => r.pub === ME), top = board[0];
   if (top) {
     const leader = top.pub === ME ? (board[1] || top) : top;
     const gap = leader.nw - nw;
-    $("rank").textContent = me ? `#${me.rank} of ${board.filter(r => r.rank < 999).length}` : "";
+    $("rank").textContent = me ? `#${me.rank} of ${board.length}` : "";
     $("gap").textContent = top.pub === ME ? `Leading by ${usd(-gap)}` : `${usd(gap)} to 1st`;
     $("lead").textContent = top.pub === ME ? "You" : top.name.split(" ")[0] + " " + usd(top.nw);
     const lo = FLOOR, hi = Math.max(leader.nw, nw) + 500;
