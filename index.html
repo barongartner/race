@@ -103,7 +103,7 @@ tr.me td{color:var(--acc);font-weight:700}
     <div id="ostatus" class="status"></div>
   </div>
 
-  <div class="card"><div class="label" style="margin-bottom:2px">Leaderboard</div><div id="boardat" class="sub" style="font-size:12px;margin-bottom:8px"></div>
+  <div class="card"><div class="label" style="margin-bottom:2px">Leaderboard</div><div id="boardstale" class="status" style="background:#3E1820;color:var(--down);margin:0 0 8px"></div><div id="boardat" class="sub" style="font-size:12px;margin-bottom:8px"></div>
     <table class="lb num"><colgroup><col style="width:24px"><col><col style="width:68px"><col style="width:56px"><col style="width:58px"></colgroup>
     <thead><tr><th>#</th><th>Player</th><th>Worth</th><th>Gain</th><th>Gap</th></tr></thead><tbody id="board"></tbody></table></div>
   <div class="card"><div class="label">Alerts</div><div id="alerts"></div></div>
@@ -120,7 +120,7 @@ tr.me td{color:var(--acc);font-weight:700}
 </div></div>
 
 <script>
-const BUILD = "Dec 14, 10:51 PM";  // change on every push: the app compares this to the live copy to offer an update
+const BUILD = "Dec 15, 8:35 AM";  // change on every push: the app compares this to the live copy to offer an update
 const ME = "XC7Y-SMbVrGI", FLOOR = 85000;
 const RIVALS = ["0A8eIb7tK9uN"];  // always on the board even outside the top 12: Martin Mintchev
 let KEY = null, BASE = null, S = null, ctl = null, pending = null, side = "sell", otype = "limit";
@@ -258,6 +258,11 @@ function render() {
       + `<td class="${Math.abs(g) < 0.005 ? "" : g > 0 ? "up" : "down"}">${Math.abs(g) < 0.005 ? "0%" : pct(g)}</td><td class="${Math.abs(gap) < 1 ? "" : gap > 0 ? "up" : "down"}">${Math.abs(gap) < 1 ? "$0" : kfmt(gap)}</td></tr>`;
   }).join("");
   $("boardat").textContent = "Gain is since the $100k start. Gap is you minus them (your row: you minus 1st)." + (S.board_at ? " Read " + new Date(S.board_at).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) + "." : "");
+  // The helper reads MarketWatch every 5 min in market hours (30 min outside). Older than that means it can't read it, and Refresh can't help.
+  const age = S.board_at ? (Date.now() - Date.parse(S.board_at)) / 60000 : 0, stale = age > (st === "Open" ? 15 : 90);
+  const ago = age >= 90 ? Math.round(age / 60) + " h" : Math.round(age) + " min";
+  $("boardstale").style.display = stale ? "block" : "none";
+  if (stale) $("boardstale").textContent = `Old board: last read ${new Date(S.board_at).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}, ${ago} ago. The helper can't read MarketWatch right now, so Refresh can't get a newer one. Your own net worth up top is still live.`;
   $("alerts").innerHTML = (S.alerts || []).slice(0, 15).map(a => `<div class="alert"><small>${a.at.slice(9, 11)}:${a.at.slice(11, 13)}</small>${esc(a.text)}</div>`).join("");
   const live = (S.orders.live || [])[0];
   if (live) showStatus(`${cap(live.stage)}: ${live.summary || (live.order.side + " " + live.order.symbol)}`);
